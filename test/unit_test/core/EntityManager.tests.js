@@ -13,6 +13,7 @@ const MessageDispatcher = YUKA.MessageDispatcher;
 const Telegram = YUKA.Telegram;
 const Trigger = YUKA.Trigger;
 const MovingEntity = YUKA.MovingEntity;
+const Regulator = YUKA.Regulator;
 const Vehicle = YUKA.Vehicle;
 const TriggerRegion = YUKA.TriggerRegion;
 
@@ -148,6 +149,53 @@ describe( 'EntityManager', function () {
 			manager.update( delta );
 
 			expect( entity.updated ).to.be.true;
+
+		} );
+
+		it( 'should drive the human, the messages and one shared step together', function () {
+
+			const manager = new EntityManager();
+
+			const walker = new MovingEntity();
+			walker.maxSpeed = 2;
+			walker.updateOrientation = false;
+			walker.velocity.set( 0, 2, 0 );
+
+			const receiver = new CustomEntity();
+			manager.add( walker );
+			manager.add( receiver );
+
+			// the message starts waiting at the beginning of the replay
+
+			walker.sendMessage( receiver, 'test', 1 );
+
+			const regulator = new Regulator( 2 );
+
+			function step( delta ) {
+
+				manager.update( delta );
+				return regulator.ready( delta );
+
+			}
+
+			expect( step( 0.4 ) ).to.be.true;
+			expect( walker.position.y ).to.equal( 0.8 );
+			expect( manager._messageDispatcher.delayedTelegrams[ 0 ].delay ).to.equal( 0.6 );
+
+			expect( step( 0.4 ) ).to.be.false;
+			expect( walker.position.y ).to.equal( 1.6 );
+			expect( manager._messageDispatcher.delayedTelegrams[ 0 ].delay ).to.equal( 0.19999999999999996 );
+
+			expect( step( 0.2 ) ).to.be.true;
+
+			expect( walker.position.y ).to.equal( 2 );
+			expect( manager._messageDispatcher.delayedTelegrams ).to.be.empty;
+			expect( receiver.messageHandled ).to.be.true;
+
+			// a step of zero leaves all three untouched
+
+			expect( step( 0 ) ).to.be.false;
+			expect( walker.position.y ).to.equal( 2 );
 
 		} );
 

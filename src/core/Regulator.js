@@ -31,11 +31,20 @@ class Regulator {
 	/**
 	* Returns true if it is time to allow the next update.
 	*
+	* If an explicit delta is provided, the regulator uses it instead of measuring the
+	* time with its own clock. This makes it possible to drive the regulator with the
+	* same step size as the rest of the simulation, e.g. during a replay. The value is
+	* expressed in seconds. A delta of zero does not advance the internal time, so the
+	* regulator does not change its state.
+	*
+	* @param {Number} [delta] - An explicit time delta in seconds.
 	* @return {Boolean} Whether an update is allowed or not.
 	*/
-	ready() {
+	ready( delta ) {
 
-		this._time.update();
+		if ( delta === 0 ) return false; // a step of zero does not advance time
+
+		this._time.update( delta );
 
 		const elapsedTime = this._time.getElapsed();
 

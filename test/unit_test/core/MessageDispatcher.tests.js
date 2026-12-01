@@ -106,6 +106,93 @@ describe( 'MessageDispatcher', function () {
 
 		} );
 
+		it( 'should deliver a message exactly when an explicit delta reaches its delay', function () {
+
+			const messageDispatcher = new MessageDispatcher();
+
+			const entity = new MessageEntity();
+
+			const telegram = new Telegram();
+			telegram.receiver = entity;
+			telegram.delay = 1; // seconds
+
+			messageDispatcher.delayedTelegrams.push( telegram );
+
+			messageDispatcher.dispatchDelayedMessages( 0.4 );
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+			expect( telegram.delay ).to.equal( 0.6 );
+
+			messageDispatcher.dispatchDelayedMessages( 0.4 );
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+			expect( telegram.delay ).to.equal( 0.19999999999999996 );
+
+			messageDispatcher.dispatchDelayedMessages( 0.2 );
+			expect( messageDispatcher.delayedTelegrams ).to.be.empty;
+			expect( entity.messageHandled ).to.be.true;
+
+		} );
+
+		it( 'should leave a delayed message untouched when the delta is zero', function () {
+
+			const messageDispatcher = new MessageDispatcher();
+
+			const entity = new MessageEntity();
+
+			const telegram = new Telegram();
+			telegram.receiver = entity;
+			telegram.delay = 1;
+
+			messageDispatcher.delayedTelegrams.push( telegram );
+
+			messageDispatcher.dispatchDelayedMessages( 0 );
+
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+			expect( telegram.delay ).to.equal( 1 );
+			expect( entity.messageHandled ).to.be.false;
+
+		} );
+
+		it( 'should keep messages independent', function () {
+
+			const messageDispatcher = new MessageDispatcher();
+
+			const entity = new MessageEntity();
+
+			// a telegram with a zero delay is delivered by #dispatch() and never queued
+
+			messageDispatcher.dispatch( entity, entity, 'immediate', 0, null );
+			messageDispatcher.dispatch( entity, entity, 'delayed', 1, null );
+
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+
+			// advancing only part of the delay must not deliver the queued telegram
+
+			messageDispatcher.dispatchDelayedMessages( 0.4 );
+
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+			expect( messageDispatcher.delayedTelegrams[ 0 ].message ).to.equal( 'delayed' );
+
+		} );
+
+		it( 'should deliver the correct telegram when several are queued', function () {
+
+			const messageDispatcher = new MessageDispatcher();
+
+			const entity = new MessageEntity();
+
+			const first = new Telegram( entity, entity, 'first', 1, null );
+			const second = new Telegram( entity, entity, 'second', 2, null );
+
+			messageDispatcher.delayedTelegrams.push( first );
+			messageDispatcher.delayedTelegrams.push( second );
+
+			messageDispatcher.dispatchDelayedMessages( 1 );
+
+			expect( messageDispatcher.delayedTelegrams ).to.have.lengthOf( 1 );
+			expect( messageDispatcher.delayedTelegrams[ 0 ] ).to.equal( second );
+
+		} );
+
 	} );
 
 	describe( '#clear()', function () {

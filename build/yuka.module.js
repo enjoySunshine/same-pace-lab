@@ -286,7 +286,7 @@ class MessageDispatcher {
 
 				this.deliver( telegram );
 
-				this.delayedTelegrams.pop();
+				this.delayedTelegrams.splice( i, 1 );
 
 			}
 
@@ -9097,11 +9097,20 @@ class Time {
 	/**
 	* Updates the internal state of this time object.
 	*
+	* If an explicit delta is provided, it is used instead of the time measured by the
+	* system clock. This makes it possible to drive a simulation with a user defined
+	* step size, e.g. during a replay. The value is expressed in seconds.
+	*
+	* @param {Number} [delta] - An explicit time delta in seconds.
 	* @return {Time} A reference to this time object.
 	*/
-	update() {
+	update( delta ) {
 
-		if ( this._useFixedDelta === true ) {
+		if ( typeof delta === 'number' ) {
+
+			this._delta = delta * 1000;
+
+		} else if ( this._useFixedDelta === true ) {
 
 			this._delta = this._fixedDelta;
 
@@ -9171,11 +9180,20 @@ class Regulator {
 	/**
 	* Returns true if it is time to allow the next update.
 	*
+	* If an explicit delta is provided, the regulator uses it instead of measuring the
+	* time with its own clock. This makes it possible to drive the regulator with the
+	* same step size as the rest of the simulation, e.g. during a replay. The value is
+	* expressed in seconds. A delta of zero does not advance the internal time, so the
+	* regulator does not change its state.
+	*
+	* @param {Number} [delta] - An explicit time delta in seconds.
 	* @return {Boolean} Whether an update is allowed or not.
 	*/
-	ready() {
+	ready( delta ) {
 
-		this._time.update();
+		if ( delta === 0 ) return false; // a step of zero does not advance time
+
+		this._time.update( delta );
 
 		const elapsedTime = this._time.getElapsed();
 

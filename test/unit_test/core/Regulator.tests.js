@@ -63,6 +63,45 @@ describe( 'Regulator', function () {
 
 		} );
 
+		it( 'should use an explicit delta instead of its own clock', function () {
+
+			const regulator = new Regulator( 2 ); // 2 updates per second, 500 ms between updates
+
+			expect( regulator.ready( 0.4 ) ).to.be.true;
+			expect( regulator.ready( 0.4 ) ).to.be.false;
+			expect( regulator.ready( 0.4 ) ).to.be.true;
+			expect( regulator.ready( 0.4 ) ).to.be.false;
+			expect( regulator.ready( 0.4 ) ).to.be.true;
+
+		} );
+
+		it( 'should deliver one update once the summed deltas reach the interval', function () {
+
+			const regulator = new Regulator( 2 );
+
+			expect( regulator.ready( 0.4 ) ).to.be.true;
+			expect( regulator.ready( 0.4 ) ).to.be.false;
+			expect( regulator.ready( 0.2 ) ).to.be.true;
+
+		} );
+
+		it( 'should not change its state when the explicit delta is zero', function () {
+
+			const regulator = new Regulator( 2 );
+
+			expect( regulator.ready( 0.4 ) ).to.be.true;
+
+			const nextUpdateTime = regulator._nextUpdateTime;
+
+			expect( regulator.ready( 0 ) ).to.be.false;
+			expect( regulator._time.getElapsed() ).to.equal( 0.4 );
+			expect( regulator._nextUpdateTime ).to.equal( nextUpdateTime );
+
+			expect( regulator.ready( 0 ) ).to.be.false;
+			expect( regulator._time.getElapsed() ).to.equal( 0.4 );
+
+		} );
+
 	} );
 
 } );

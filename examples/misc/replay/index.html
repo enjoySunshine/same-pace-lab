@@ -1,0 +1,246 @@
+<html lang="en">
+	<head>
+		<title>Yuka | Deterministic Replay</title>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+		<link rel="stylesheet" type="text/css" href="../../lib/styles.css">
+		<style>
+			#readout {
+				position: fixed;
+				top: 50%;
+				left: 0;
+				width: 100%;
+				transform: translateY( -50% );
+				display: flex;
+				justify-content: center;
+				align-items: flex-start;
+				gap: 64px;
+				font-size: 20px;
+			}
+			#readout > div {
+				min-width: 220px;
+			}
+			.value {
+				display: block;
+				margin-top: 10px;
+				font-size: 30px;
+			}
+			.detail {
+				display: block;
+				margin-top: 6px;
+				font-size: 14px;
+				color: #a0a0a0;
+			}
+			#controls {
+				position: fixed;
+				bottom: 32px;
+				width: 100%;
+				text-align: center;
+			}
+			button {
+				height: 28px;
+				width: 100px;
+				margin: 0 6px;
+				color: #ffffff;
+				background: transparent;
+				outline: 1px solid #ffffff;
+				border: 0px;
+				cursor: pointer;
+			}
+		</style>
+	</head>
+<body>
+
+	<section id="info">
+		<p>
+			A replay is advanced only by the buttons below, never by the system clock.
+			The human, the message and the regulator each consume the same step.
+		</p>
+	</section>
+
+	<div id="readout">
+
+		<div>
+			Position Y
+			<span class="value" id="value-position">0</span>
+			<span class="detail" id="value-position-detail">velocity ( 0, 2, 0 ), max speed 2</span>
+		</div>
+
+		<div>
+			Message Delay
+			<span class="value" id="value-delay">1</span>
+			<span class="detail" id="value-message">"Second post is on its way." &middot; waiting</span>
+			<span class="detail" id="value-immediate">"First post reports in." &middot; not sent yet</span>
+		</div>
+
+		<div>
+			Regulator
+			<span class="value" id="value-ready">-</span>
+			<span class="detail">2 updates per second</span>
+		</div>
+
+	</div>
+
+	<section id="controls">
+		<button id="btn-step-04" type="button">Step 0.4</button>
+		<button id="btn-step-02" type="button">Step 0.2</button>
+		<button id="btn-step-00" type="button">Step 0</button>
+		<button id="btn-reset" type="button">Reset</button>
+	</section>
+
+	<script type="module">
+
+		/* eslint no-undef: "off" */
+
+		import * as YUKA from '../../../build/yuka.module.js';
+
+		let entityManager, regulator, walker, listener;
+
+		let messagesSent = false;
+
+		// the delayed message is the only one that stays in the dispatcher queue
+
+		let delayedMessageText = '';
+		let delayedMessageDelay = 1;
+
+		const positionElement = document.getElementById( 'value-position' );
+		const delayElement = document.getElementById( 'value-delay' );
+		const messageElement = document.getElementById( 'value-message' );
+		const immediateElement = document.getElementById( 'value-immediate' );
+		const readyElement = document.getElementById( 'value-ready' );
+
+		document.getElementById( 'btn-step-04' ).addEventListener( 'click', () => step( 0.4 ) );
+		document.getElementById( 'btn-step-02' ).addEventListener( 'click', () => step( 0.2 ) );
+		document.getElementById( 'btn-step-00' ).addEventListener( 'click', () => step( 0 ) );
+		document.getElementById( 'btn-reset' ).addEventListener( 'click', reset );
+
+		reset();
+
+		//
+
+		function reset() {
+
+			// a fresh world so every replay starts from the same state
+
+			entityManager = new YUKA.EntityManager();
+
+			regulator = new YUKA.Regulator( 2 ); // two updates per second
+
+			messagesSent = false;
+
+			// the human at the origin, walking along the positive Y axis
+
+			walker = new YUKA.MovingEntity();
+			walker.maxSpeed = 2;
+			walker.updateOrientation = false; // only the Y coordinate is of interest
+			walker.velocity.set( 0, 2, 0 );
+
+			listener = new YUKA.GameEntity();
+			listener.name = 'listener';
+
+			listener.deliveredMessages = new Array();
+
+			listener.handleMessage = function ( telegram ) {
+
+				if ( telegram.message === null ) return false;
+
+				// remember the message and the remaining delay at the moment of delivery
+
+				listener.deliveredMessages.push( {
+					message: telegram.message,
+					delay: telegram.delay
+				} );
+
+				if ( telegram.message === delayedMessageText ) {
+
+					delayedMessageDelay = telegram.delay;
+
+				}
+
+				return true;
+
+			};
+
+			entityManager.add( walker );
+			entityManager.add( listener );
+
+			delayedMessageText = 'Second post is on its way.';
+			delayedMessageDelay = 1;
+
+			readyElement.textContent = '-';
+
+			render();
+
+		}
+
+		function sendMessages() {
+
+			if ( messagesSent === true ) return;
+
+			messagesSent = true;
+
+			// a message written with a delay of zero arrives in the step it is sent
+
+			walker.sendMessage( listener, 'First post reports in.' ); // delay defaults to 0
+
+			// this one starts at 1 second and must not share the other message's slot
+
+			walker.sendMessage( listener, delayedMessageText, 1 );
+
+		}
+
+		function step( delta ) {
+
+			sendMessages();
+
+			// one single step feeds the human, the delayed messages and the regulator
+
+			entityManager.update( delta );
+
+			const ready = regulator.ready( delta );
+
+			if ( delta !== 0 ) readyElement.textContent = ready ? 'yes' : 'no';
+
+			render();
+
+		}
+
+		function render() {
+
+			positionElement.textContent = walker.position.y;
+
+			const telegram = entityManager._messageDispatcher.delayedTelegrams[ 0 ];
+
+			if ( messagesSent === false ) {
+
+				delayElement.textContent = delayedMessageDelay;
+				messageElement.textContent = '"' + delayedMessageText + '" · not sent yet';
+
+			} else if ( telegram !== undefined ) {
+
+				// still waiting: the remainder shrinks by the step size
+
+				delayedMessageDelay = telegram.delay;
+
+				delayElement.textContent = delayedMessageDelay;
+
+				messageElement.textContent = '"' + delayedMessageText + '" · waiting';
+
+			} else {
+
+				delayElement.textContent = delayedMessageDelay;
+
+				messageElement.textContent = '"' + delayedMessageText + '" · delivered';
+
+			}
+
+			const immediateDelivered = listener.deliveredMessages.some( ( entry ) => entry.message === 'First post reports in.' );
+
+			immediateElement.textContent = '"First post reports in." · ' + ( messagesSent === false ? 'not sent yet' : ( immediateDelivered ? 'delivered' : 'waiting' ) );
+
+		}
+
+	</script>
+
+</body>
+</html>

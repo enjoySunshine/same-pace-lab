@@ -169,11 +169,20 @@ class Time {
 	/**
 	* Updates the internal state of this time object.
 	*
+	* If an explicit delta is provided, it is used instead of the time measured by the
+	* system clock. This makes it possible to drive a simulation with a user defined
+	* step size, e.g. during a replay. The value is expressed in seconds.
+	*
+	* @param {Number} [delta] - An explicit time delta in seconds.
 	* @return {Time} A reference to this time object.
 	*/
-	update() {
+	update( delta ) {
 
-		if ( this._useFixedDelta === true ) {
+		if ( typeof delta === 'number' ) {
+
+			this._delta = delta * 1000;
+
+		} else if ( this._useFixedDelta === true ) {
 
 			this._delta = this._fixedDelta;
 

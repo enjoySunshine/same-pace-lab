@@ -93,7 +93,7 @@ class MessageDispatcher {
 
 				this.deliver( telegram );
 
-				this.delayedTelegrams.pop();
+				this.delayedTelegrams.splice( i, 1 );
 
 			}
 

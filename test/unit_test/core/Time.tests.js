@@ -222,6 +222,33 @@ describe( 'Time', function () {
 
 		} );
 
+		it( 'should update the delta and elapsed time with an explicit delta', function () {
+
+			const time = new Time();
+
+			time.update( 0.4 );
+			expect( time.getDelta() ).to.equal( 0.4 );
+			expect( time.getElapsed() ).to.equal( 0.4 );
+
+			time.update( 0.4 );
+			time.update( 0.2 );
+			expect( time.getDelta() ).to.equal( 0.2 );
+			expect( time.getElapsed() ).to.equal( 1 );
+
+		} );
+
+		it( 'should not change its state when updating with an explicit delta of zero', function () {
+
+			const time = new Time();
+
+			time.update( 0.4 );
+			time.update( 0 );
+
+			expect( time.getDelta() ).to.equal( 0 );
+			expect( time.getElapsed() ).to.equal( 0.4 );
+
+		} );
+
 	} );
 
 } );
